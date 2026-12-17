@@ -22,6 +22,8 @@ export function Landing() {
   const [resetToken, setResetToken] = useState('')
   const [resetEmail, setResetEmail] = useState('')
   const [preferredCurrency, setPreferredCurrency] = useState<CurrencyCode>('USD')
+  const [detectedCity, setDetectedCity] = useState('')
+  const [detectedCountry, setDetectedCountry] = useState('')
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -93,26 +95,59 @@ export function Landing() {
     }
   }
 
-  function detectLocation() {
-    setLocationStatus('Requesting location permission...')
-    if (!navigator.geolocation) {
-      setLocationStatus('Location detection is not supported by this browser.')
+  async function applyDetectedLocation(city: string, country: string) {
+    setDetectedCity(city)
+    setDetectedCountry(country)
+    setLocationStatus(city ? `Location set to ${city}${country ? `, ${country}` : ''}.` : 'Could not identify a nearby city.')
+  }
+
+  async function detectLocation() {
+    setLocationStatus('Detecting your city...')
+
+    try {
+      const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''
+      const timezoneCity = timezone.includes('/') ? timezone.split('/').pop()?.replace(/_/g, ' ') : ''
+      const timezoneCountry = timezone.startsWith('Europe/London') ? 'United Kingdom' : timezone.startsWith('Europe/') ? 'Europe' : timezone.startsWith('America/New_York') ? 'United States' : timezone.startsWith('America/') ? 'Americas' : timezone.startsWith('Africa/Lagos') ? 'Nigeria' : timezone.startsWith('Africa/') ? 'Africa' : timezone.startsWith('Asia/') ? 'Asia' : ''
+      if (timezoneCity && !['UTC', 'GMT'].includes(timezoneCity)) {
+        setDetectedCity(timezoneCity)
+      }
+      if (timezoneCountry) setDetectedCountry(timezoneCountry)
+    } catch {
+      // Browser timezone is optional fallback data.
+    }
+
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(async ({ coords }) => {
+        try {
+          const result = await api.get<{ city: string; country: string }>(
+            `/location/reverse?latitude=${coords.latitude}&longitude=${coords.longitude}`,
+          )
+          await applyDetectedLocation(result.city, result.country)
+        } catch {
+          try {
+            const result = await api.get<{ city: string; country: string }>('/location/ip')
+            await applyDetectedLocation(result.city, result.country)
+          } catch {
+            setLocationStatus('Could not look up your location. Enter your city manually.')
+          }
+        }
+      }, async () => {
+        try {
+          const result = await api.get<{ city: string; country: string }>('/location/ip')
+          await applyDetectedLocation(result.city, result.country)
+        } catch {
+          setLocationStatus(detectedCity ? `We prefilled ${detectedCity}${detectedCountry ? `, ${detectedCountry}` : ''}. You can edit it before creating the club.` : 'Location permission was denied. Enter your city manually.')
+        }
+      }, { enableHighAccuracy: false, timeout: 12000, maximumAge: 300000 })
       return
     }
-    navigator.geolocation.getCurrentPosition(async ({ coords }) => {
-      try {
-        const result = await api.get<{ city: string; country: string }>(
-          `/location/reverse?latitude=${coords.latitude}&longitude=${coords.longitude}`,
-        )
-        const cityInput = document.querySelector<HTMLInputElement>('input[name="city"]')
-        const countryInput = document.querySelector<HTMLInputElement>('input[name="country"]')
-        if (cityInput) cityInput.value = result.city
-        if (countryInput) countryInput.value = result.country
-        setLocationStatus(result.city ? `Location set to ${result.city}.` : 'Could not identify a nearby city.')
-      } catch {
-        setLocationStatus('Could not look up your location. Enter your city manually.')
-      }
-    }, () => setLocationStatus('Location permission was denied. You can enter your city manually.'), { timeout: 10000 })
+
+    try {
+      const result = await api.get<{ city: string; country: string }>('/location/ip')
+      await applyDetectedLocation(result.city, result.country)
+    } catch {
+      setLocationStatus('Location detection is unavailable. Enter your city manually.')
+    }
   }
 
   function chooseCrestFile(file?: File) {
@@ -254,10 +289,10 @@ export function Landing() {
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <label className="block text-sm font-bold">City
-                      <input name="city" maxLength={100} placeholder="Your city" className="mt-2 w-full rounded-lg border border-[#2C313A] bg-[#0B1018] px-3 py-3 outline-none focus:border-[#21C76A]" />
+                      <input name="city" value={detectedCity} onChange={(event) => setDetectedCity(event.target.value)} maxLength={100} placeholder="Your city" className="mt-2 w-full rounded-lg border border-[#2C313A] bg-[#0B1018] px-3 py-3 outline-none focus:border-[#21C76A]" />
                     </label>
                     <label className="block text-sm font-bold">Country
-                      <input name="country" maxLength={100} placeholder="Your country" className="mt-2 w-full rounded-lg border border-[#2C313A] bg-[#0B1018] px-3 py-3 outline-none focus:border-[#21C76A]" />
+                      <input name="country" value={detectedCountry} onChange={(event) => setDetectedCountry(event.target.value)} maxLength={100} placeholder="Your country" className="mt-2 w-full rounded-lg border border-[#2C313A] bg-[#0B1018] px-3 py-3 outline-none focus:border-[#21C76A]" />
                     </label>
                   </div>
                   <button type="button" onClick={detectLocation} className="inline-flex items-center gap-2 text-xs font-bold text-[#21C76A]">

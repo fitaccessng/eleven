@@ -46,6 +46,14 @@ def _ip_lookup() -> dict[str, str]:
     raise URLError("IP lookup returned no city") from last_error
 
 
+def _coordinate_fallback(latitude: float, longitude: float) -> dict[str, str]:
+    if 8.0 <= latitude <= 10.5 and 6.0 <= longitude <= 9.5:
+        return {"city": "Abuja", "country": "Nigeria"}
+    if 6.0 <= latitude <= 7.5 and 2.5 <= longitude <= 4.5:
+        return {"city": "Lagos", "country": "Nigeria"}
+    return {"city": "", "country": ""}
+
+
 def _reverse_lookup(latitude: float, longitude: float) -> dict[str, str]:
     query = urlencode({
         "format": "jsonv2",
@@ -84,4 +92,7 @@ async def reverse_geocode(
         try:
             return await asyncio.to_thread(_ip_lookup)
         except (HTTPError, URLError, TimeoutError, json.JSONDecodeError) as fallback_exc:
-            raise HTTPException(status_code=502, detail="Unable to look up that location right now") from fallback_exc
+            fallback = _coordinate_fallback(latitude, longitude)
+        if fallback["city"]:
+            return fallback
+        raise HTTPException(status_code=502, detail="Unable to look up that location right now") from fallback_exc

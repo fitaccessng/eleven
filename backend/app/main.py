@@ -1,10 +1,11 @@
 from contextlib import asynccontextmanager
 import asyncio
-
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 from pathlib import Path
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api.routes.organisations import router as organisations_router
 from app.api.routes.players import router as players_router
@@ -65,3 +66,23 @@ app.include_router(matches_router, prefix='/api')
 app.include_router(scouting_router, prefix='/api')
 app.include_router(squad_router, prefix='/api')
 app.include_router(leagues_router, prefix='/api')
+
+frontend_dir = Path(__file__).resolve().parents[2] / 'frontend' / 'dist'
+
+
+@app.get('/{frontend_path:path}', include_in_schema=False)
+async def serve_frontend(frontend_path: str):
+    if frontend_path == 'api' or frontend_path.startswith('api/'):
+        raise HTTPException(status_code=404, detail='Not found')
+    index_path = frontend_dir / 'index.html'
+    if not index_path.is_file():
+        raise HTTPException(status_code=404, detail='Frontend build is unavailable')
+
+    requested_path = (frontend_dir / frontend_path).resolve()
+    if not requested_path.is_relative_to(frontend_dir.resolve()):
+        raise HTTPException(status_code=404, detail='Not found')
+    if requested_path.is_file():
+        return FileResponse(requested_path)
+    if Path(frontend_path).suffix:
+        raise HTTPException(status_code=404, detail='Not found')
+    return FileResponse(index_path)

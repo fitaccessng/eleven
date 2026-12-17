@@ -5,6 +5,7 @@ import { ArrowRight, CalendarClock, Clock3, Eye, EyeOff, Search, ShieldCheck, Tr
 import { Link } from 'react-router-dom'
 import { useApi } from '../../hooks/useApi'
 import { api } from '../../services/api'
+import { formatScoutingDate, getLocalTimezoneLabel } from '../../services/date'
 
 interface Player {
   id: number
@@ -232,13 +233,31 @@ export function ScoutingOverview() {
               <h2 className="mt-1 font-display text-2xl font-bold text-[#F0EEE7]">
                 {windowStatus.is_open ? 'Player access is live' : 'The scouting period is over'}
               </h2>
-              <p className="mt-1 text-sm text-[#A7B2A9]">
-                {windowStatus.is_open
-                  ? `This window closes ${new Date(windowStatus.current_window!.ends_at).toLocaleString()}.`
-                  : windowStatus.next_window
-                    ? `Wait for the next break. Player access returns ${new Date(windowStatus.next_window.starts_at).toLocaleString()}.`
-                    : 'Wait for the next break. An administrator has not scheduled the next scouting period yet.'}
-              </p>
+              {windowStatus.is_open && windowStatus.current_window ? (
+                (() => {
+                  const closes = formatScoutingDate(windowStatus.current_window.ends_at)
+                  return (
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-[#A7B2A9]">
+                      <span>Closes</span>
+                      <span className="rounded-md border border-[#B7DD7A]/15 bg-[#B7DD7A]/[0.06] px-2 py-1 font-mono text-xs font-bold text-[#D3E5BC]">{closes.weekday} · {closes.date} · {closes.time}</span>
+                      <span className="text-[10px] text-[#82908C]">{getLocalTimezoneLabel()}</span>
+                    </div>
+                  )
+                })()
+              ) : windowStatus.next_window ? (
+                (() => {
+                  const opens = formatScoutingDate(windowStatus.next_window.starts_at)
+                  return (
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-[#A7B2A9]">
+                      <span>Next access</span>
+                      <span className="rounded-md border border-[#D9B986]/15 bg-[#D9B986]/[0.06] px-2 py-1 font-mono text-xs font-bold text-[#E5CFA4]">{opens.weekday} · {opens.date} · {opens.time}</span>
+                      <span className="text-[10px] text-[#82908C]">{getLocalTimezoneLabel()}</span>
+                    </div>
+                  )
+                })()
+              ) : (
+                <p className="mt-1 text-sm text-[#A7B2A9]">An administrator has not scheduled the next scouting period yet.</p>
+              )}
             </div>
           </div>
           {countdown && (

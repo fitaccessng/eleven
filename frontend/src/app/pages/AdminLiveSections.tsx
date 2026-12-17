@@ -12,6 +12,13 @@ import {
 } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { api } from '../../services/api'
+import {
+  addLocalDays,
+  formatScoutingDate,
+  formatScoutingDuration,
+  getLocalTimezoneLabel,
+  toLocalDateTimeInput,
+} from '../../services/date'
 
 interface ScoutingActivity {
   id: number
@@ -89,8 +96,16 @@ export function AdminScoutingLive() {
     windows: { id: number; starts_at: string; ends_at: string; created_by: string }[]
     activity: ScoutingActivity[]
   } | null>(null)
-  const [opensAt, setOpensAt] = useState('')
-  const [closesAt, setClosesAt] = useState('')
+  const [opensAt, setOpensAt] = useState(() => {
+    const now = new Date()
+    now.setSeconds(0, 0)
+    return toLocalDateTimeInput(now)
+  })
+  const [closesAt, setClosesAt] = useState(() => {
+    const closes = addLocalDays(new Date(), 7)
+    closes.setSeconds(0, 0)
+    return toLocalDateTimeInput(closes)
+  })
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
@@ -148,30 +163,68 @@ export function AdminScoutingLive() {
         <SmallMetric label="Watchlist entries" value={data?.watchlist_entries ?? 0} />
         <SmallMetric label="Scheduled windows" value={data?.windows.length ?? 0} />
       </div>
-      <form onSubmit={openWindow} className="grid gap-3 rounded-2xl border border-white/[0.07] bg-[#0d1318] p-5 sm:grid-cols-2">
-        <h2 className="font-display text-lg font-black sm:col-span-2">Scouting window</h2>
-        <label className="text-xs font-bold text-slate-400">Opens
-          <input required type="datetime-local" value={opensAt} onChange={(event) => setOpensAt(event.target.value)} className="mt-2 w-full rounded-lg border border-white/[0.08] bg-[#090d12] px-3 py-2.5 text-sm text-white" />
-        </label>
-        <label className="text-xs font-bold text-slate-400">Closes
-          <input required type="datetime-local" value={closesAt} onChange={(event) => setClosesAt(event.target.value)} className="mt-2 w-full rounded-lg border border-white/[0.08] bg-[#090d12] px-3 py-2.5 text-sm text-white" />
-        </label>
-        <button type="submit" className="rounded-lg bg-[#B7DD7A] px-4 py-2.5 text-xs font-black text-[#172019] sm:col-span-2">Schedule scouting window</button>
+      <form onSubmit={openWindow} className="rounded-2xl border border-white/[0.07] bg-[#0d1318] p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#B7DD7A]">Discovery period</p>
+            <h2 className="mt-1 font-display text-lg font-black">Schedule scouting window</h2>
+          </div>
+          <span className="rounded-md border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-[10px] font-bold text-slate-400">{getLocalTimezoneLabel()}</span>
+        </div>
+        <div className="mt-4 grid gap-3 md:grid-cols-[1fr_28px_1fr] md:items-end">
+          <label className="text-xs font-bold text-slate-400">Opens
+            <input required type="datetime-local" value={opensAt} onChange={(event) => setOpensAt(event.target.value)} className="mt-2 w-full rounded-xl border border-white/[0.08] bg-[#090d12] px-3 py-3 text-sm text-white outline-none focus:border-[#B7DD7A]" />
+          </label>
+          <div className="hidden h-px bg-white/[0.09] md:mb-5 md:block" />
+          <label className="text-xs font-bold text-slate-400">Closes
+            <input required type="datetime-local" value={closesAt} onChange={(event) => setClosesAt(event.target.value)} className="mt-2 w-full rounded-xl border border-white/[0.08] bg-[#090d12] px-3 py-3 text-sm text-white outline-none focus:border-[#B7DD7A]" />
+          </label>
+        </div>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-4">
+          <p className="text-[10px] text-slate-500">The player pool becomes available only inside this period.</p>
+          <button type="submit" className="rounded-lg bg-[#B7DD7A] px-4 py-2.5 text-xs font-black text-[#172019]">Schedule window</button>
+        </div>
       </form>
       {notice && <MessageNotice message={notice} tone="success" />}
       {error && <MessageNotice message={error} tone="error" />}
       <section className="rounded-2xl border border-white/[0.07] bg-[#0d1318] p-5">
         <h2 className="font-display text-lg font-black">Scouting windows</h2>
-        <div className="mt-3 divide-y divide-white/[0.05]">
-          {(data?.windows ?? []).map((window) => (
-            <div key={window.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-              <div>
-                <p className="text-xs font-bold">Window {window.id}</p>
-                <p className="mt-1 text-[10px] text-slate-500">{new Date(window.starts_at).toLocaleString()} — {new Date(window.ends_at).toLocaleString()}</p>
-              </div>
-              <button type="button" onClick={() => void closeWindow(window.id)} className="rounded-md border border-red-400/20 px-2.5 py-1.5 text-[10px] font-bold text-red-300">Close window</button>
-            </div>
-          ))}
+        <div className="mt-3 grid gap-3">
+          {(data?.windows ?? []).map((window) => {
+            const opens = formatScoutingDate(window.starts_at)
+            const closes = formatScoutingDate(window.ends_at)
+            const now = Date.now()
+            const status = now >= new Date(window.ends_at).getTime()
+              ? 'Closed'
+              : now >= new Date(window.starts_at).getTime()
+                ? 'Live'
+                : 'Scheduled'
+            const statusClass = status === 'Live'
+              ? 'border-[#B7DD7A]/25 bg-[#B7DD7A]/10 text-[#B7DD7A]'
+              : status === 'Closed'
+                ? 'border-slate-500/20 bg-slate-500/10 text-slate-400'
+                : 'border-sky-400/20 bg-sky-400/10 text-sky-300'
+            return (
+              <article key={window.id} className="grid gap-3 rounded-xl border border-white/[0.07] bg-[#090d12] p-3 sm:grid-cols-[64px_1fr_64px_auto] sm:items-center">
+                <div className="rounded-lg border border-white/[0.08] bg-white/[0.03] px-2 py-2 text-center">
+                  <p className="text-[9px] font-bold uppercase text-[#B7DD7A]">{opens.weekday}</p>
+                  <p className="mt-0.5 font-mono text-lg font-black text-white">{opens.date.split(' ')[0]}</p>
+                </div>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-xs font-bold text-white">Window {window.id}</p>
+                    <span className={`rounded-md border px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider ${statusClass}`}>{status}</span>
+                  </div>
+                  <p className="mt-1 text-[10px] text-slate-500">{opens.date} · {opens.time} <span className="text-slate-600">→</span> {closes.date} · {closes.time}</p>
+                </div>
+                <div className="hidden rounded-lg border border-white/[0.06] px-2 py-2 text-center sm:block">
+                  <p className="text-[9px] font-bold uppercase text-slate-600">Length</p>
+                  <p className="mt-1 text-[10px] font-bold text-slate-300">{formatScoutingDuration(window.starts_at, window.ends_at)}</p>
+                </div>
+                <button type="button" onClick={() => void closeWindow(window.id)} className="justify-self-start rounded-md border border-red-400/20 px-2.5 py-1.5 text-[10px] font-bold text-red-300 hover:bg-red-400/10 sm:justify-self-end">Close window</button>
+              </article>
+            )
+          })}
           {!data?.windows.length && <p className="py-4 text-xs text-slate-500">No scouting windows scheduled.</p>}
         </div>
       </section>

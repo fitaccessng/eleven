@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react'
 
@@ -20,8 +20,12 @@ export function MessageProvider({ children }: { children: ReactNode }) {
   const [activeMessage, setActiveMessage] = useState<MessageContent | null>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   const acknowledgeButton = useRef<HTMLButtonElement>(null)
+  const showMessageRef = useRef<MessageContextValue['showMessage']>(() => {})
+  const contextValue = useMemo<MessageContextValue>(() => ({
+    showMessage: (message, tone, title) => showMessageRef.current(message, tone, title),
+  }), [])
 
-  const showMessage = useCallback((message: string, tone: MessageTone = 'info', title?: string) => {
+  showMessageRef.current = (message: string, tone: MessageTone = 'info', title?: string) => {
     const text = message.trim()
     if (!text) return
     setActiveMessage({
@@ -29,8 +33,7 @@ export function MessageProvider({ children }: { children: ReactNode }) {
       tone,
       title: title ?? (tone === 'error' ? 'Something needs attention' : tone === 'success' ? 'Completed' : 'Update'),
     })
-  }, [])
-  const contextValue = useMemo(() => ({ showMessage }), [showMessage])
+  }
 
   useEffect(() => {
     if (!activeMessage) return

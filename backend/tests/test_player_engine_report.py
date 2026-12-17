@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.engines.player_engine import generate_player
 from app.api.routes.system import run_admin_player_engine
+from app.api.routes.players import get_player
 from app.models import (
     Base,
     Player,
@@ -17,6 +18,7 @@ from app.models import (
 )
 from app.engines.player_engine.player_images import player_portrait_url
 from app.services.player_engine_service import PlayerEngineService
+from app.services.player_service import PlayerService
 
 
 EXPECTED_ENGINES = {
@@ -173,6 +175,38 @@ def test_engine_reports_are_distinct_for_all_1000_seeded_players():
                 assert len(player_ids) == 1000
                 assert len(ratings) > 20
                 assert saved_report_count == 1000
+        finally:
+            await engine.dispose()
+
+    asyncio.run(exercise())
+
+
+def test_player_detail_remains_available_when_engine_data_is_incomplete():
+    async def exercise():
+        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+
+        try:
+            session_factory = async_sessionmaker(engine, expire_on_commit=False)
+            async with session_factory() as db:
+                data = generate_player(seed=26)
+                for key in ("true_potential", "position_records", "style_records", "attribute_records"):
+                    data.pop(key)
+                player = Player(**data)
+                db.add(player)
+                await db.commit()
+
+                profile = await get_player(
+                    player.id,
+                    PlayerService(db),
+                    PlayerEngineService(db),
+                    {"subject": "test-user", "role": "admin", "organisation_id": None},
+                )
+
+                assert profile["id"] == player.id
+                assert profile["engine_report"] is None
+                assert profile["market_value_eur"] >= 0
         finally:
             await engine.dispose()
 

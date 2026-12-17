@@ -428,11 +428,34 @@ class PlayerEngineService:
         return player.organisation_id in (None, organisation_id)
 
     async def _ensure_state(self, player: Player) -> PlayerDevelopment:
-        if player.development is None:
-            player.development = PlayerDevelopment()
-            self.db.add(player)
+        if player.development is not None:
+            return player.development
+
+        state = await self.db.scalar(
+            select(PlayerDevelopment).where(PlayerDevelopment.player_id == player.id)
+        )
+        if state is None:
+            state = PlayerDevelopment(player_id=player.id)
+            self.db.add(state)
             await self.db.flush()
-        return player.development
+
+        player.development = state
+        return state
+
+    async def _ensure_career(self, player: Player) -> PlayerCareer:
+        if player.career is not None:
+            return player.career
+
+        career = await self.db.scalar(
+            select(PlayerCareer).where(PlayerCareer.player_id == player.id)
+        )
+        if career is None:
+            career = PlayerCareer(player_id=player.id)
+            self.db.add(career)
+            await self.db.flush()
+
+        player.career = career
+        return career
 
     async def train(self, player_id: int, request) -> dict:
         player = await self._player(player_id)
@@ -565,9 +588,7 @@ class PlayerEngineService:
             "interceptions", "saves", "chances_created", "distance_covered_km",
         )}
         self.db.add(PlayerHistory(player_id=player_id, category="performance", payload=json.dumps(payload)))
-        if player.career is None:
-            player.career = PlayerCareer()
-        career = player.career
+        career = await self._ensure_career(player)
         career.appearances += 1
         career.goals += result.goals
         career.assists += result.assists
@@ -599,10 +620,8 @@ class PlayerEngineService:
         player = await self._player(player_id)
         if player is None:
             return None
-        if player.career is None:
-            player.career = PlayerCareer()
-            await self.db.commit()
-        career = player.career
+        career = await self._ensure_career(player)
+        await self.db.commit()
         return {
             "appearances": career.appearances,
             "goals": career.goals,
@@ -618,8 +637,7 @@ class PlayerEngineService:
         if player is None:
             return None
         state = await self._ensure_state(player)
-        if player.career is None:
-            player.career = PlayerCareer()
-        player.career.retired = retirement_decision(player.age, player.current_ability, state.injury_days_remaining)
+        career = await self._ensure_career(player)
+        career.retired = retirement_decision(player.age, player.current_ability, state.injury_days_remaining)
         await self.db.commit()
         return await self.career(player_id)

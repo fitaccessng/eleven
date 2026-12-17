@@ -155,7 +155,12 @@ async def get_player(
     if player is None:
         raise HTTPException(status_code=404, detail='Player not found')
     profile = PlayerProfileResponse.model_validate(player).model_dump()
-    profile["engine_report"] = await engine_service.engine_report(player_id)
+    try:
+        profile["engine_report"] = await engine_service.engine_report(player_id)
+    except ValueError as exc:
+        if "missing generated attributes or potential" not in str(exc):
+            raise
+        profile["engine_report"] = None
     profile["engine_runs"] = await engine_service.saved_engine_runs(player_id)
     profile["portrait_url"] = player_portrait_url(player_id)
     valuation = await engine_service.valuation(player_id)

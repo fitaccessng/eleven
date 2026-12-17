@@ -277,12 +277,16 @@ async def simulate_fixture(db: AsyncSession, fixture_id: int) -> MatchFixture | 
         db.add(MatchPlayerStat(fixture_id=fixture.id, **stat))
         career = player.career
         if career is None:
+            career = await db.scalar(select(PlayerCareer).where(PlayerCareer.player_id == player.id))
+        if career is None:
             career = PlayerCareer(player_id=player.id)
             db.add(career)
         career.appearances = (career.appearances or 0) + 1
         career.goals = (career.goals or 0) + stat["goals"]
         career.assists = (career.assists or 0) + stat["assists"]
         development = player.development
+        if development is None:
+            development = await db.scalar(select(PlayerDevelopment).where(PlayerDevelopment.player_id == player.id))
         if development is None:
             development = PlayerDevelopment(player_id=player.id)
             db.add(development)

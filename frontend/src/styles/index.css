@@ -1,0 +1,18 @@
+@import url('https://fonts.googleapis.com/css2?family=Afacad+Flux:wght@400;600;700&family=Sofia+Sans+Condensed:wght@700;800&family=Source+Code+Pro:wght@500;600;700&display=swap');
+@import "tailwindcss";
+
+:root {
+  font-family: "Afacad Flux", sans-serif;
+  color: #FFFFFF;
+  background: #0B1018;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; min-height: 100vh; background: #0B1018; }
+button, input, select, textarea { font: inherit; }
+button, a { transition: background-color 100ms ease-out, color 100ms ease-out, border-color 100ms ease-out; }
+
+.font-display { font-family: "Sofia Sans Condensed", sans-serif; }
+.font-mono { font-family: "Source Code Pro", monospace; }

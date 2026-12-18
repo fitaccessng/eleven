@@ -799,11 +799,15 @@ export function AdminImagesLive() {
     succeeded: number
     failed: number
     attempted: number
+    queued: number
+    job_type: string | null
     current_player_id: number | null
     errors: { player_id: number; message: string }[]
   } | null>(null)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
+  const completed = (data?.succeeded ?? 0) + (data?.failed ?? 0)
+  const progress = data?.queued ? Math.min(100, Math.round((completed / data.queued) * 100)) : 0
 
   async function refresh() {
     try {
@@ -837,7 +841,7 @@ export function AdminImagesLive() {
         <SmallMetric label="Succeeded" value={data?.succeeded ?? 0} />
         <SmallMetric label="Failed" value={data?.failed ?? 0} />
       </div>
-      {data?.running && <p className="text-xs text-slate-400">Attempted {data.attempted}{data.current_player_id ? ` · Processing player #${data.current_player_id}` : ''}</p>}
+      {data?.job_type === 'batch' && data.queued > 0 && <div className="space-y-2" aria-live="polite"><div className="flex justify-between gap-3 text-xs"><span className="text-slate-300">Batch progress</span><span className="tabular-nums text-slate-400">{completed}/{data.queued} · {progress}%</span></div><div role="progressbar" aria-label="Portrait generation progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} className="h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-[#B7DD7A] transition-[width] duration-500" style={{ width: `${progress}%` }} /></div><p className="text-xs text-slate-400">Attempted {data.attempted}{data.running && data.current_player_id ? ` · Processing player #${data.current_player_id}` : data.running ? ' · Waiting for next player' : ''}</p></div>}
       <button type="button" disabled={data?.running} onClick={() => void generate()} className="rounded-lg bg-[#B7DD7A] px-4 py-2.5 text-xs font-black text-[#172019] disabled:opacity-50">{data?.running ? 'Generation running…' : 'Generate missing portraits'}</button>
       {notice && <MessageNotice message={notice} tone="success" />}
       {error && <MessageNotice message={error} tone="error" />}

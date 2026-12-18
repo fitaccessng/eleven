@@ -15,6 +15,8 @@ interface AdminOverview {
     succeeded: number
     failed: number
     attempted: number
+    queued: number
+    job_type: string | null
     current_player_id: number | null
     errors: { player_id: number; message: string }[]
   }
@@ -30,6 +32,15 @@ export function AdminDashboard() {
   const [notice, setNotice] = useState('')
   const [engineModal, setEngineModal] = useState(false)
   const [enginePlayerId, setEnginePlayerId] = useState('')
+  const portraitProgress = data?.portrait_generation.queued
+    ? Math.min(
+        100,
+        Math.round(
+          ((data.portrait_generation.succeeded + data.portrait_generation.failed) /
+            data.portrait_generation.queued) * 100,
+        ),
+      )
+    : 0
 
   const refresh = useCallback(async () => {
     try {
@@ -141,7 +152,7 @@ export function AdminDashboard() {
               <button type="button" onClick={() => void generatePortraits()} disabled={data.portrait_generation.running} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#B7DD7A] px-4 py-2.5 text-xs font-bold text-[#172019] disabled:opacity-50">
                 <Image size={15} />{data.portrait_generation.running ? 'Generation running…' : 'Generate missing portraits'}
               </button>
-              {data.portrait_generation.running && <p className="mt-2 text-xs text-[#91A098]">Attempted {data.portrait_generation.attempted}{data.portrait_generation.current_player_id ? ` · Processing player #${data.portrait_generation.current_player_id}` : ''}</p>}
+              {data.portrait_generation.job_type === 'batch' && data.portrait_generation.queued > 0 && <div className="mt-3 space-y-2" aria-live="polite"><div className="flex justify-between gap-3 text-xs"><span className="text-[#C8D1C8]">Batch progress</span><span className="tabular-nums text-[#91A098]">{data.portrait_generation.succeeded + data.portrait_generation.failed}/{data.portrait_generation.queued} · {portraitProgress}%</span></div><div role="progressbar" aria-label="Portrait generation progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={portraitProgress} className="h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-[#B7DD7A] transition-[width] duration-500" style={{ width: `${portraitProgress}%` }} /></div><p className="text-xs text-[#91A098]">Attempted {data.portrait_generation.attempted}{data.portrait_generation.running && data.portrait_generation.current_player_id ? ` · Processing player #${data.portrait_generation.current_player_id}` : data.portrait_generation.running ? ' · Waiting for next player' : ''}</p></div>}
               {!!data.portrait_generation.errors.length && <ul className="mt-3 space-y-1 border-t border-[#34423C] pt-3">{data.portrait_generation.errors.slice(-3).reverse().map((item, index) => <li key={`${item.player_id}-${index}`} className="text-xs leading-5 text-red-300"><span className="font-semibold">Player #{item.player_id}:</span> {item.message}</li>)}</ul>}
             </section>
 

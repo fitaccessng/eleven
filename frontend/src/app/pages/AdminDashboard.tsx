@@ -15,6 +15,8 @@ interface AdminOverview {
     succeeded: number
     failed: number
     attempted: number
+    current_player_id: number | null
+    errors: { player_id: number; message: string }[]
   }
   scouting_windows: { id: number; starts_at: string; ends_at: string; created_by: string }[]
 }
@@ -139,6 +141,8 @@ export function AdminDashboard() {
               <button type="button" onClick={() => void generatePortraits()} disabled={data.portrait_generation.running} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#B7DD7A] px-4 py-2.5 text-xs font-bold text-[#172019] disabled:opacity-50">
                 <Image size={15} />{data.portrait_generation.running ? 'Generation running…' : 'Generate missing portraits'}
               </button>
+              {data.portrait_generation.running && <p className="mt-2 text-xs text-[#91A098]">Attempted {data.portrait_generation.attempted}{data.portrait_generation.current_player_id ? ` · Processing player #${data.portrait_generation.current_player_id}` : ''}</p>}
+              {!!data.portrait_generation.errors.length && <ul className="mt-3 space-y-1 border-t border-[#34423C] pt-3">{data.portrait_generation.errors.slice(-3).reverse().map((item, index) => <li key={`${item.player_id}-${index}`} className="text-xs leading-5 text-red-300"><span className="font-semibold">Player #{item.player_id}:</span> {item.message}</li>)}</ul>}
             </section>
 
             <section className="rounded-2xl border border-[#34423C] bg-[#121B19] p-5">

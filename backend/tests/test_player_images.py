@@ -6,6 +6,7 @@ import pytest
 from PIL import Image
 
 from app.core.config import settings
+from app.api.routes import system
 from app.engines.player_engine import player_images
 
 
@@ -168,3 +169,16 @@ def test_generate_player_portrait_image_requires_api_key(tmp_path, monkeypatch):
         player_images.generate_player_portrait_image(
             tmp_path, 1, "Ari", "Silva", 24, "Brazil", "Striker"
         )
+
+
+def test_admin_portrait_batch_requires_provider_key(monkeypatch):
+    from fastapi import HTTPException
+
+    monkeypatch.setattr(system, "pollinations_api_configured", lambda: False)
+
+    with pytest.raises(HTTPException) as error:
+        import asyncio
+        asyncio.run(system.admin_generate_missing_portraits(db=None, identity={"role": "admin"}))
+
+    assert error.value.status_code == 503
+    assert "POLLINATIONS_API_KEY" in error.value.detail

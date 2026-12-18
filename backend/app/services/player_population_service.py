@@ -242,7 +242,7 @@ class PlayerPopulationService:
                     "CM",
                 )
                 try:
-                    player.portrait_url = await run_in_threadpool(
+                    portrait_url = await run_in_threadpool(
                         generate_player_portrait_image,
                         output_dir,
                         player.id,
@@ -254,14 +254,7 @@ class PlayerPopulationService:
                         player.organisation_id,
                         organisation_styles.get(player.organisation_id),
                     )
-                    await self.db.commit()
-                    generated += 1
-                    update_portrait_generation(
-                        generated=len(existing_images) + generated,
-                        succeeded=int(portrait_generation_snapshot()["succeeded"]) + 1,
-                        pending=max(0, len(missing_players) - generated - int(portrait_generation_snapshot()["failed"])),
-                    )
-                except (RuntimeError, OSError) as exc:
+                except Exception as exc:
                     message = str(exc)[:240]
                     logger.warning("Portrait generation failed for player %s: %s", player.id, message)
                     errors = portrait_generation_snapshot()["errors"]
@@ -269,6 +262,15 @@ class PlayerPopulationService:
                         failed=int(portrait_generation_snapshot()["failed"]) + 1,
                         pending=max(0, len(missing_players) - generated - int(portrait_generation_snapshot()["failed"]) - 1),
                         errors=[*errors, {"player_id": player.id, "message": message}],
+                    )
+                else:
+                    player.portrait_url = portrait_url
+                    await self.db.commit()
+                    generated += 1
+                    update_portrait_generation(
+                        generated=len(existing_images) + generated,
+                        succeeded=int(portrait_generation_snapshot()["succeeded"]) + 1,
+                        pending=max(0, len(missing_players) - generated - int(portrait_generation_snapshot()["failed"])),
                     )
 
                 if settings.portrait_request_interval_seconds > 0:

@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import require_admin_role
 from app.db.session import SessionLocal, get_db
+from app.engines.player_engine.player_images import pollinations_api_configured
 from app.models import Organisation, Player, PlayerHistory, ScoutingWindow, User, AdminAuditLog, OrganisationTransaction, MatchFixture, MatchPlayerStat, AuthSession, ScoutingWatchlist, TransferWindow, League, LeagueParticipant, EngineBatchJob
 from app.engines.player_engine.valuation import calculate_market_value, development_trajectory
 from app.services.league_service import build_league_table, generate_season_schedule
@@ -71,6 +72,11 @@ async def admin_generate_missing_portraits(
     db: AsyncSession = Depends(get_db),
     identity: dict = Depends(require_admin_role),
 ):
+    if not pollinations_api_configured():
+        raise HTTPException(
+            status_code=503,
+            detail='Configure POLLINATIONS_API_KEY on the backend host before generating player images',
+        )
     if not begin_portrait_generation('batch'):
         raise HTTPException(status_code=409, detail='A portrait generation job is already running')
     import asyncio

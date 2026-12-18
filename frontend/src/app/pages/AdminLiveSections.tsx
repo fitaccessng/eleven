@@ -792,13 +792,22 @@ export function AdminEngineLive() {
 }
 
 export function AdminImagesLive() {
-  const [data, setData] = useState<{ running: boolean; generated: number; pending: number; succeeded: number; failed: number } | null>(null)
+  const [data, setData] = useState<{
+    running: boolean
+    generated: number
+    pending: number
+    succeeded: number
+    failed: number
+    attempted: number
+    current_player_id: number | null
+    errors: { player_id: number; message: string }[]
+  } | null>(null)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
 
   async function refresh() {
     try {
-      setData(await api.get<typeof data>('/admin/portraits/status'))
+      setData(await api.get<NonNullable<typeof data>>('/admin/portraits/status'))
       setError('')
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Unable to load portrait status')
@@ -828,9 +837,11 @@ export function AdminImagesLive() {
         <SmallMetric label="Succeeded" value={data?.succeeded ?? 0} />
         <SmallMetric label="Failed" value={data?.failed ?? 0} />
       </div>
+      {data?.running && <p className="text-xs text-slate-400">Attempted {data.attempted}{data.current_player_id ? ` · Processing player #${data.current_player_id}` : ''}</p>}
       <button type="button" disabled={data?.running} onClick={() => void generate()} className="rounded-lg bg-[#B7DD7A] px-4 py-2.5 text-xs font-black text-[#172019] disabled:opacity-50">{data?.running ? 'Generation running…' : 'Generate missing portraits'}</button>
       {notice && <MessageNotice message={notice} tone="success" />}
       {error && <MessageNotice message={error} tone="error" />}
+      {!!data?.errors.length && <section className="space-y-2 border-t border-white/10 pt-4" aria-live="polite"><h2 className="text-sm font-bold text-red-300">Recent generation failures</h2><ul className="space-y-2">{data.errors.slice(-5).reverse().map((item, index) => <li key={`${item.player_id}-${index}`} className="text-xs leading-5 text-slate-400"><span className="font-semibold text-slate-200">Player #{item.player_id}:</span> {item.message}</li>)}</ul></section>}
     </section>
   )
 }
